@@ -2,9 +2,9 @@
 
 Java - Quantum Resistance encrypting Library (자바 양자 내성 암호 라이브러리)
 
-구 버전의 자바 런타임 (자바 6 이상) 에서 양자 내성 암호화를 이용할 수 있도록 하기 위한 라이브러리입니다.
-외부 런타임 의존성이 없는 단일 JAR 로 제공합니다. (Maven 추후 배포 예정)
-자바 표준 암호 API(`MessageDigest`, `Signature`, `KeyPairGenerator`, `Cipher` 등) 혹은 이와 유사하게 이용할 수 있도록 개발되었습니다.
+구 버전의 자바 런타임 (자바 6 이상) 에서 양자 내성 암호화를 이용할 수 있도록 하기 위한 라이브러리입니다.    
+외부 런타임 의존성이 없는 단일 JAR 로 제공되며 Maven 을 통해서도 사용할 수 있습니다.    
+자바 표준 암호 API(`MessageDigest`, `Signature`, `KeyPairGenerator`, `Cipher` 등) 혹은 이와 유사한 방식으로 이용할 수 있도록 개발되었습니다.
 
 ## 참고 사항
 
@@ -36,7 +36,6 @@ Maven 은 3.8 버전을 사용합니다.
   <version>0.9.0</version>
 </dependency>
 ```
-Maven Central 배포에 시간이 소요되므로, 오류 시 하루 뒤 다시 시도한다.
 
 ## 사용 예제
 
