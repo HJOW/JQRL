@@ -83,8 +83,9 @@ docs/HYBRID_FORMAT.md        하이브리드 암호문 형식 명세
 ## 4. 단계별 작업
 
 각 단계는 다음 조건을 모두 만족해야 완료로 본다.
-* JDK 6 로 컴파일된다.
-* JDK 6 / 8 / 25 에서 테스트가 통과한다.
+* JDK 6 로 컴파일된다. (`compile-jdk6` 프로파일)
+* JDK 6 / 8 / 25 에서 테스트가 통과한다. (`test-jdk6` / `test-jdk8` / `test-jdk25` 프로파일)
+  * 기본 빌드는 Maven 을 구동한 JDK 하나만 쓴다. 위 확인은 프로젝트 관리자가 프로파일로 한다. 모든 개발자에게 요구하지 않는다.
 * javadoc 이 빠짐없이 작성되어 있다.
 * PLAN.md 와 HISTORY.md 가 갱신되어 있다.
 
@@ -99,14 +100,18 @@ docs/HYBRID_FORMAT.md        하이브리드 암호문 형식 명세
   * `project.build.sourceEncoding`, `project.reporting.outputEncoding`, `propertiesEncoding` 을 UTF-8 로 지정하였다.
   * 컴파일은 JDK 6 의 `javac` 를 fork 하여 수행한다. 자바 7 API 를 쓰면 컴파일이 실패하는 것을 확인하였다.
   * JDK 경로는 property(`jdk6.home`, `jdk8.home`, `jdk25.home`)로 두었다. `-D` 옵션이나 settings.xml 로 바꿀 수 있다.
+  * (2026-12-08 변경) pom 에서 JDK 절대경로를 없앴다.
+    * 기본 빌드는 Maven 을 구동한 JDK 하나로 `-source/-target 1.6` 컴파일, 테스트, javadoc 검사를 한다.
+    * JDK 6 컴파일과 다른 JDK 테스트는 선택 프로파일(`compile-jdk6`, `test-jdk6/8/25`)로 한다. 경로는 개발자가 지정한다.
   * 라이선스 정보를 추가하였다. 배포 JAR 의 `META-INF` 에 LICENSE 와 NOTICE 를 포함한다.
   * 버전 리소스(`jqrl.properties`)에 Maven 필터링으로 프로젝트 버전을 채운다. `Jqrl.getVersion()` 이 이 값을 읽는다.
 - [x] 테스트 환경 구성
   * JUnit 4.13.2 를 test 범위로만 사용한다.
-  * Surefire 2.22.2 의 `jvm` 설정으로 테스트 JDK 를 고른다. 기본은 JDK 6 이고, `-P test-jdk8`, `-P test-jdk25` 로 바꿀 수 있다.
+  * Surefire 2.22.2 의 `jvm` 설정으로 테스트 JDK 를 고른다. 기본은 Maven 을 구동한 JDK 이다. (처음에는 JDK 6 이었다.)
+    * `-P test-jdk6`, `-P test-jdk8`, `-P test-jdk25`, 또는 `-Dtest.jdk.home` 으로 바꿀 수 있다.
   * `RuntimeEnvironmentTest` 가 실제 실행 JDK 를 검증한다. JDK 6 / 8 / 25 에서 모두 통과하였다. 검증 상세는 HISTORY.md 에 있다.
 - [x] javadoc 설정
-  * 누락 검사는 verify 단계에서 JDK 8 `javac -Xdoclint:all/private -Werror` 로 main 과 test 소스를 검사한다(antrun).
+  * 누락 검사는 verify 단계에서 Maven 을 구동한 JDK(8)의 `javac -Xdoclint:all/private -Werror` 로 main 과 test 소스를 검사한다(antrun).
   * JDK 8 javadoc 도구의 doclint 는 주석 자체가 없는 경우를 잡지 못한다. 그래서 javac 를 사용한다.
   * API 문서 생성은 `mvn javadoc:javadoc` 으로 한다. JDK 8 javadoc 을 쓰고 UTF-8 로 지정하였다.
 - [x] 빌드 및 테스트 실행 방법을 README.md 에 기록
@@ -277,13 +282,23 @@ docs/HYBRID_FORMAT.md        하이브리드 암호문 형식 명세
   * 라이브러리 버전을 0.9.0 으로 올렸다.
 
 ### 8단계 : 문서화 및 배포 (1.0.0)
-- [ ] README.md 작성 : 소개, 지원 알고리즘 표, 설치, Provider 등록 방법, 사용 예제(해시, 대칭, KEM/하이브리드, 서명), 제한 사항
+- [x] README.md 작성 : 소개, 지원 알고리즘 표, 설치, Provider 등록 방법, 사용 예제(해시, 대칭, KEM/하이브리드, 서명), 제한 사항
+  * 예제는 Provider 등록, 해시(SHA-3, SHAKE, HMAC, PBKDF2), 대칭(`JqrlCipher`, `Cipher`, 바이트 배열 API, 패스워드 기반 키)을 다룬다.
+  * 하이브리드 암호화, 키 저장과 복원(PEM), KEM, 서명(ML-DSA, 서명 옵션, SLH-DSA)도 다룬다.
+  * 모든 예제는 자바 6 문법이다. JDK 6 으로 컴파일하고 JDK 6 과 JDK 25 에서 실행해 확인하였다.
+  * 제한 사항은 "0. 준비"의 JVM 별 표와 "주의 사항" 절에 있다.
 - [ ] 하이브리드 암호문 형식과 키 인코딩 형식 명세 문서 작성
 - [ ] javadoc 전체 점검 및 생성
-- [ ] JAR, 소스 JAR, javadoc JAR 생성
+- [x] JAR, 소스 JAR, javadoc JAR 생성
   * MANIFEST 에 버전 정보와 `Automatic-Module-Name` 을 넣는다.
+  * package 단계에서 `jqrl-<버전>.jar`, `-sources.jar`, `-javadoc.jar` 을 만든다. MANIFEST 에 `Implementation-*`, `Specification-*`, `Automatic-Module-Name: org.duckdns.hjow.jqrl` 이 들어간다.
 - [ ] (보류) Oracle JCE 코드서명 인증서로 서명한 배포본 제공. 인증서 라이선스 조사 후 결정한다.
-- [ ] (선택) Maven Central 배포 준비
+- [x] (선택) Maven Central 배포 준비
+  * pom 에 Central 필수 항목(`url`, `licenses`, `developers`, `scm`)을 갖추었다. 홈페이지는 `https://github.com/HJOW/JQRL` 이다.
+  * GPG 서명과 Central Portal 업로드(`central-publishing-maven-plugin`)는 `release` 프로파일에 둔다.
+  * 배포 명령은 `mvn clean deploy -P release,compile-jdk6,test-jdk6 -Djdk6.home=...` 이다.
+    * 배포본은 JDK 6 javac 로 컴파일하고 JDK 6 에서 테스트한다.
+  * 실제 배포(공개)는 사용자가 실행한다. 배포한 버전은 HISTORY.md 에 적는다.
 
 ## 5. 테스트 전략
 * 테스트 프레임워크는 JUnit 4.13.2 이다. test 범위로만 사용한다.

@@ -2,10 +2,18 @@
 <!--
   JQRL (Java - Quantum Resistance Library) 빌드 설정
 
-  * Maven 은 JDK 8 로 구동한다. (JAVA_HOME 을 JDK 8 로 지정)
-  * 컴파일은 JDK 6 의 javac 로 수행한다. 자바 7 이상 API 를 쓰면 컴파일 단계에서 오류가 난다.
-  * 테스트는 기본적으로 JDK 6 에서 실행한다. -P test-jdk8 / -P test-jdk25 로 다른 JDK 에서 실행할 수 있다.
-  * JDK 경로가 다르면 -Djdk6.home=... 처럼 명령행에서 바꾸거나 settings.xml 의 프로파일로 지정한다.
+  * Maven 은 JDK 8 로 구동한다. (JAVA_HOME 을 JDK 8 로 지정) 기본 빌드는 이 JDK 하나만 쓴다.
+    - 컴파일 : 이 JDK 의 javac 로 -source 1.6 -target 1.6 컴파일한다.
+    - 테스트, javadoc 검사, API 문서 생성 : 이 JDK 로 한다.
+  * 다른 JDK 를 쓰는 검사는 선택 사항이다. JDK 경로는 이 파일에 적지 않는다.
+    각 개발자가 명령행(-Djdk6.home=...)이나 자기 settings.xml 의 프로파일 속성으로 지정한다.
+    - -P compile-jdk6 : JDK 6 의 javac 로 컴파일한다. (jdk6.home 필요)
+      자바 7 이상에서 추가된 클래스와 메소드를 쓰면 컴파일 단계에서 오류가 난다. 배포 전에는 이 프로파일로 확인한다.
+    - -P test-jdk6 / test-jdk8 / test-jdk25 : 해당 JDK 에서 테스트를 실행한다. (jdk6.home / jdk8.home / jdk25.home 필요)
+    - 그 밖의 JDK 에서 테스트 : -Dtest.jdk.home=JDK경로 -Dtest.java.spec=java.specification.version값
+  * package 단계에서 본 JAR, 소스 JAR(-sources), javadoc JAR(-javadoc)을 함께 만든다.
+  * Maven Central 배포는 release 프로파일로 한다 : mvn clean deploy -P release
+    (GPG 서명과 Central 업로드는 release 프로파일에서만 실행된다. 평소 빌드에는 GPG 가 필요 없다.)
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
@@ -15,6 +23,8 @@
   <packaging>jar</packaging>
   <name>JQRL</name>
   <description>Java - Quantum Resistance Library</description>
+  <!-- 프로젝트 홈페이지 : Maven Central 필수 항목 -->
+  <url>https://github.com/HJOW/JQRL</url>
 
   <licenses>
     <license>
@@ -24,6 +34,22 @@
     </license>
   </licenses>
 
+  <developers>
+    <developer>
+      <name>HJOW</name>
+      <email>hujinone22@naver.com</email>
+      <organization>Personal</organization>
+      <organizationUrl>https://github.com/HJOW</organizationUrl>
+    </developer>
+  </developers>
+
+  <!-- 소스 저장소 : GitHub 는 git:// 프로토콜을 지원하지 않으므로 https 와 ssh 주소를 쓴다. -->
+  <scm>
+    <connection>scm:git:https://github.com/HJOW/JQRL.git</connection>
+    <developerConnection>scm:git:ssh://git@github.com/HJOW/JQRL.git</developerConnection>
+    <url>https://github.com/HJOW/JQRL</url>
+  </scm>
+
   <properties>
     <!-- 문자셋 : 플랫폼 기본값(MS949 등)에 영향을 받지 않도록 UTF-8 로 고정한다. -->
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -32,14 +58,24 @@
     <!-- 대상 자바 버전 -->
     <java.target.version>1.6</java.target.version>
 
-    <!-- JDK 설치 경로 : 환경에 맞게 -D 옵션 또는 settings.xml 로 바꾼다. -->
-    <jdk6.home>C:/Program Files/Java/jdk1.6.0_45</jdk6.home>
-    <jdk8.home>C:/Program Files/Java/jdk1.8.0_202</jdk8.home>
-    <jdk25.home>C:/Program Files/Java/zuu25</jdk25.home>
+    <!--
+      테스트를 실행할 JDK 와 그 JDK 의 java.specification.version (RuntimeEnvironmentTest 가 실제 실행 JDK 를 검증한다)
+      기본값은 Maven 을 구동한 JDK 이다. test-jdk* 프로파일이나 -D 옵션으로 바꾼다.
+      jdk6.home, jdk8.home, jdk25.home 은 이 파일에 정의하지 않는다. 프로파일을 쓸 때 개발자가 지정한다.
+    -->
+    <test.jdk.home>${java.home}</test.jdk.home>
+    <test.java.spec>${java.specification.version}</test.java.spec>
 
-    <!-- 테스트를 실행할 JDK 와 그 JDK 의 java.specification.version (실행 JDK 검증용) -->
-    <test.jdk.home>${jdk6.home}</test.jdk.home>
-    <test.java.spec>1.6</test.java.spec>
+    <!-- 컴파일에 쓰는 JDK. 기본은 Maven 을 구동한 JDK 이고, compile-jdk6 프로파일에서 jdk6.home 으로 바뀐다. (경로 점검용) -->
+    <compile.jdk.home>${java.home}</compile.jdk.home>
+
+    <!--
+      컴파일러 경고 항목 (-Xlint)
+      * path : compiler 플러그인이 classpath 끝에 붙이는 빈 항목 때문에 생기므로 끈다.
+      * options : JDK 8 javac 로 -source 1.6 컴파일할 때 나오는 부트 클래스 경로 경고이므로 끈다.
+        (자바 7 이상 API 사용은 compile-jdk6 프로파일과 PolicyTest 로 검사한다.)
+    -->
+    <compiler.lint>all,-path,-options</compiler.lint>
 
     <!-- 의존성 및 플러그인 버전 -->
     <junit.version>4.13.2</junit.version>
@@ -49,6 +85,12 @@
     <jar.plugin.version>3.3.0</jar.plugin.version>
     <javadoc.plugin.version>3.5.0</javadoc.plugin.version>
     <antrun.plugin.version>3.1.0</antrun.plugin.version>
+    <source.plugin.version>3.3.1</source.plugin.version>
+    <gpg.plugin.version>1.6</gpg.plugin.version>
+    <central.plugin.version>0.12.0</central.plugin.version>
+
+    <!-- JAR MANIFEST 의 Automatic-Module-Name : 자바 9 이상의 모듈 경로에서 쓰는 이름 -->
+    <module.name>org.duckdns.hjow.jqrl</module.name>
   </properties>
 
   <dependencies>
@@ -91,7 +133,10 @@
     </resources>
 
     <plugins>
-      <!-- 컴파일 : JDK 6 의 javac 를 별도 프로세스로 실행한다. -->
+      <!--
+        컴파일 : 기본은 Maven 을 구동한 JDK 의 javac 로 -source 1.6 -target 1.6 컴파일한다.
+        compile-jdk6 프로파일을 쓰면 JDK 6 의 javac 를 별도 프로세스로 실행한다.
+      -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
@@ -100,14 +145,10 @@
           <source>${java.target.version}</source>
           <target>${java.target.version}</target>
           <encoding>${project.build.sourceEncoding}</encoding>
-          <fork>true</fork>
-          <executable>${jdk6.home}/bin/javac</executable>
-          <compilerVersion>${java.target.version}</compilerVersion>
           <showWarnings>true</showWarnings>
           <showDeprecation>true</showDeprecation>
           <compilerArgs>
-            <!-- path 경고는 compiler 플러그인이 classpath 끝에 붙이는 빈 항목 때문에 생기므로 제외한다. -->
-            <arg>-Xlint:all,-path</arg>
+            <arg>-Xlint:${compiler.lint}</arg>
           </compilerArgs>
         </configuration>
       </plugin>
@@ -121,7 +162,7 @@
         </configuration>
       </plugin>
 
-      <!-- 테스트 : test.jdk.home 의 java 로 테스트를 실행한다. -->
+      <!-- 테스트 : test.jdk.home 의 java 로 테스트를 실행한다. (기본은 Maven 을 구동한 JDK) -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
@@ -135,15 +176,42 @@
         </configuration>
       </plugin>
 
+      <!-- 본 JAR : MANIFEST 에 버전 정보(Implementation-*, Specification-*)와 Automatic-Module-Name 을 넣는다. -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-jar-plugin</artifactId>
         <version>${jar.plugin.version}</version>
+        <configuration>
+          <archive>
+            <manifest>
+              <addDefaultImplementationEntries>true</addDefaultImplementationEntries>
+              <addDefaultSpecificationEntries>true</addDefaultSpecificationEntries>
+            </manifest>
+            <manifestEntries>
+              <Automatic-Module-Name>${module.name}</Automatic-Module-Name>
+            </manifestEntries>
+          </archive>
+        </configuration>
+      </plugin>
+
+      <!-- 소스 JAR (jqrl-버전-sources.jar) : Maven Central 필수 항목. package 단계에서 만든다. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-source-plugin</artifactId>
+        <version>${source.plugin.version}</version>
+        <executions>
+          <execution>
+            <id>attach-sources</id>
+            <goals>
+              <goal>jar-no-fork</goal>
+            </goals>
+          </execution>
+        </executions>
       </plugin>
 
       <!--
         javadoc 점검 (AGENTS.md 의 javadoc 규칙 강제)
-        * verify 단계에서 JDK 8 javac 의 -Xdoclint:all/private 로 main, test 소스를 검사한다.
+        * verify 단계에서 Maven 을 구동한 JDK(8 이상)의 javac 를 -Xdoclint:all/private 로 실행해 main, test 소스를 검사한다.
         * private 멤버까지 포함해 주석 누락, @param/@return/@throws 누락, HTML 오류, 잘못된 참조를 잡는다.
         * 경고가 하나라도 있으면 빌드가 실패한다.
         * 검사용 클래스 파일은 target/doclint-classes 에 따로 생성되며 배포물과 무관하다.
@@ -154,6 +222,24 @@
         <artifactId>maven-antrun-plugin</artifactId>
         <version>${antrun.plugin.version}</version>
         <executions>
+          <!-- JDK 경로 점검 : 프로파일을 쓰면서 JDK 경로를 지정하지 않았으면 validate 단계에서 바로 알려 준다. -->
+          <execution>
+            <id>check-jdk-paths</id>
+            <phase>validate</phase>
+            <goals>
+              <goal>run</goal>
+            </goals>
+            <configuration>
+              <target>
+                <fail message="컴파일 JDK 를 찾을 수 없다 : ${compile.jdk.home} / compile-jdk6 프로파일은 -Djdk6.home=JDK6경로 처럼 jdk6.home 을 지정해야 한다.">
+                  <condition><not><available file="${compile.jdk.home}/bin" type="dir"/></not></condition>
+                </fail>
+                <fail message="테스트 JDK 를 찾을 수 없다 : ${test.jdk.home} / test-jdk6, test-jdk8, test-jdk25 프로파일은 각각 jdk6.home, jdk8.home, jdk25.home 을 지정해야 한다.">
+                  <condition><not><available file="${test.jdk.home}/bin" type="dir"/></not></condition>
+                </fail>
+              </target>
+            </configuration>
+          </execution>
           <execution>
             <id>doclint-check</id>
             <phase>verify</phase>
@@ -164,8 +250,8 @@
               <target>
                 <delete dir="${project.build.directory}/doclint-classes" quiet="true"/>
                 <mkdir dir="${project.build.directory}/doclint-classes"/>
-                <javac destdir="${project.build.directory}/doclint-classes" fork="yes"
-                       executable="${jdk8.home}/bin/javac" compiler="javac1.8"
+                <!-- executable 을 지정하지 않으면 Ant 가 Maven 을 구동한 JDK 의 javac 를 찾아 쓴다. -->
+                <javac destdir="${project.build.directory}/doclint-classes" fork="yes" compiler="javac1.8"
                        source="${java.target.version}" target="${java.target.version}"
                        encoding="${project.build.sourceEncoding}"
                        includeantruntime="false" failonerror="true" nowarn="false">
@@ -184,14 +270,14 @@
 
       <!--
         API 문서 생성 : mvn javadoc:javadoc (결과 : target/site/apidocs)
-        JDK 8 의 javadoc 을 사용한다. 경고가 있으면 실패한다.
+        Maven 을 구동한 JDK 의 javadoc 을 사용한다. 경고가 있으면 실패한다.
+        javadoc JAR (jqrl-버전-javadoc.jar) : Maven Central 필수 항목. package 단계에서 같은 설정으로 만든다.
       -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-javadoc-plugin</artifactId>
         <version>${javadoc.plugin.version}</version>
         <configuration>
-          <javadocExecutable>${jdk8.home}/bin/javadoc</javadocExecutable>
           <source>${java.target.version}</source>
           <encoding>${project.build.sourceEncoding}</encoding>
           <docencoding>UTF-8</docencoding>
@@ -201,12 +287,56 @@
           <detectJavaApiLink>false</detectJavaApiLink>
           <quiet>true</quiet>
         </configuration>
+        <executions>
+          <execution>
+            <id>attach-javadocs</id>
+            <goals>
+              <goal>jar</goal>
+            </goals>
+          </execution>
+        </executions>
       </plugin>
     </plugins>
   </build>
 
+  <!--
+    선택 프로파일 : 다른 JDK 로 컴파일하거나 테스트한다.
+    JDK 경로(jdk6.home, jdk8.home, jdk25.home)는 개발자가 지정한다. 이 파일에는 적지 않는다.
+    * 명령행 : mvn clean verify -P compile-jdk6,test-jdk6 -Djdk6.home=<JDK 6 설치 경로>
+    * settings.xml : <profiles> 의 프로파일에 <properties><jdk6.home>...</jdk6.home></properties> 를 두고 활성화한다.
+  -->
   <profiles>
-    <!-- JDK 8 에서 테스트 실행 : mvn -P test-jdk8 test -->
+    <!-- JDK 6 의 javac 로 컴파일 : mvn -P compile-jdk6 verify (jdk6.home 필요) -->
+    <profile>
+      <id>compile-jdk6</id>
+      <properties>
+        <!-- JDK 6 javac 에는 options 경고 항목이 없으므로 path 만 끈다. -->
+        <compiler.lint>all,-path</compiler.lint>
+        <compile.jdk.home>${jdk6.home}</compile.jdk.home>
+      </properties>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-compiler-plugin</artifactId>
+            <configuration>
+              <fork>true</fork>
+              <executable>${jdk6.home}/bin/javac</executable>
+              <compilerVersion>${java.target.version}</compilerVersion>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+    <!-- JDK 6 에서 테스트 실행 : mvn -P test-jdk6 verify (jdk6.home 필요) -->
+    <profile>
+      <id>test-jdk6</id>
+      <properties>
+        <test.jdk.home>${jdk6.home}</test.jdk.home>
+        <test.java.spec>1.6</test.java.spec>
+      </properties>
+    </profile>
+    <!-- JDK 8 에서 테스트 실행 : mvn -P test-jdk8 verify (jdk8.home 필요) -->
     <profile>
       <id>test-jdk8</id>
       <properties>
@@ -214,13 +344,56 @@
         <test.java.spec>1.8</test.java.spec>
       </properties>
     </profile>
-    <!-- JDK 25 에서 테스트 실행 (JDK 내장 SHA3, ML-KEM, ML-DSA 와의 상호운용성 테스트 포함) : mvn -P test-jdk25 test -->
+    <!-- JDK 25 에서 테스트 실행 (JDK 내장 SHA3, ML-KEM, ML-DSA 와의 상호운용성 테스트 포함) : mvn -P test-jdk25 verify (jdk25.home 필요) -->
     <profile>
       <id>test-jdk25</id>
       <properties>
         <test.jdk.home>${jdk25.home}</test.jdk.home>
         <test.java.spec>25</test.java.spec>
       </properties>
+    </profile>
+
+    <!--
+      Maven Central 배포 : mvn clean deploy -P release
+      * verify 단계에서 본 JAR, 소스 JAR, javadoc JAR, pom 을 GPG 로 서명한다. (.asc)
+        서명 키는 settings.xml 의 gpg.keyname, gpg 실행 파일은 gpg.executable 속성으로 지정한다.
+        암호는 gpg-agent 의 입력 창(pinentry)으로 입력한다.
+      * deploy 단계에서 central-publishing-maven-plugin 이 묶음(target/central-publishing/central-bundle.zip)을 만들어
+        settings.xml 의 server "central" 인증 정보로 Central Portal 에 올린다.
+      * 올리지 않고 묶음만 만들어 확인하려면 : mvn clean deploy -P release -DskipUpload=true
+    -->
+    <profile>
+      <id>release</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-gpg-plugin</artifactId>
+            <version>${gpg.plugin.version}</version>
+            <executions>
+              <execution>
+                <id>sign-artifacts</id>
+                <phase>verify</phase>
+                <goals>
+                  <goal>sign</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+
+          <plugin>
+            <groupId>org.sonatype.central</groupId>
+            <artifactId>central-publishing-maven-plugin</artifactId>
+            <version>${central.plugin.version}</version>
+            <extensions>true</extensions>
+            <configuration>
+              <publishingServerId>central</publishingServerId>
+              <autoPublish>true</autoPublish>
+              <waitUntil>uploaded</waitUntil>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
     </profile>
   </profiles>
 </project>

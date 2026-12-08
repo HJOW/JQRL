@@ -4,6 +4,166 @@
 
 ---
 
+## 2026-12-08 : pom.xml 에서 JDK 절대경로 제거, README 사용 예제 작성
+
+### 배경
+* GitHub 에 올리는 pom.xml 에 특정 PC 의 JDK 절대경로가 들어 있었다. (`jdk6.home`, `jdk8.home`, `jdk25.home` 기본값)
+* 그 결과 기본 빌드가 JDK 6 과 JDK 8 을 모두 요구하였다. 모든 개발자에게 여러 JDK 설치를 강요할 수 없다.
+* README.md 에는 사용 예제가 없었다.
+
+### 작업 내용 (pom.xml)
+* JDK 경로 property 의 기본값을 모두 지웠다. pom 에는 PC 고유 경로가 남아 있지 않다.
+* **기본 빌드는 Maven 을 구동한 JDK 하나만 쓴다.**
+  * 컴파일 : 그 JDK 의 javac 를 프로세스 안에서 실행하고 `-source 1.6 -target 1.6` 으로 컴파일한다.
+    * `-Xlint` 항목은 property `compiler.lint` 로 옮겼다. 기본값은 `all,-path,-options` 이다.
+    * `options` 를 끈 이유 : JDK 8 에서 나오는 부트 클래스 경로 경고를 없애기 위해서이다.
+  * 테스트 : `test.jdk.home` 기본값이 `${java.home}`, `test.java.spec` 기본값이 `${java.specification.version}` 이다.
+  * doclint 검사(antrun) : `executable` 을 지웠다. Ant 가 Maven 을 구동한 JDK 의 javac 를 찾는다.
+  * javadoc 플러그인 : `javadocExecutable` 을 지웠다.
+* **선택 프로파일** : JDK 경로는 개발자가 `-D` 나 자기 settings.xml 로 지정한다.
+  * `compile-jdk6` : JDK 6 javac 를 fork 해서 컴파일한다. 이전의 기본 동작이다. 이때 `compiler.lint` 는 `all,-path` 이다.
+  * `test-jdk6` 을 새로 만들었다. `test-jdk8`, `test-jdk25` 는 그대로 두었다.
+  * 프로파일 없이 `-Dtest.jdk.home=... -Dtest.java.spec=...` 로 임의의 JDK 에서 테스트할 수 있다.
+* **JDK 경로 점검**(antrun `check-jdk-paths`, validate 단계)을 추가하였다.
+  * `compile.jdk.home`, `test.jdk.home` 의 `bin` 폴더가 없으면 필요한 속성 이름을 알려 주고 멈춘다.
+  * 이전에는 `compile-jdk6` 에서 경로를 빠뜨리면 원인 설명 없이 "Compilation failure" 만 나왔다.
+* 주석의 명령 예시도 자리표시자(`<JDK 6 설치 경로>`)로 썼다.
+
+### 작업 내용 (README.md)
+* 사용자가 쓴 앞부분(1~15행)은 그대로 두었다. "이후는 AI 작성" 아래만 고쳤다.
+* 새로 쓴 절
+  * "설치" : Maven 의존성
+  * "사용 예제"
+    * 0 : Provider 등록과 JVM 별 사용 가능 API 표
+    * 1 : SHA-3, SHAKE, HMAC, PBKDF2
+    * 2 : `JqrlCipher`, 패스워드 기반 키, `Cipher`, 바이트 배열 API
+    * 3 : ML-KEM 하이브리드 암호화, PEM 키 저장과 복원, `JqrlKem` + HKDF
+    * 4 : ML-DSA, 서명 옵션, SLH-DSA
+  * "주의 사항"
+* "빌드" 절을 새 구성에 맞게 다시 썼다.
+  * 필요한 도구를 필수와 선택으로 나누었다.
+  * "다른 JDK 로 검사하기"에 프로파일 표와 settings.xml 예시를 넣었다.
+  * 배포 명령을 `-P release,compile-jdk6,test-jdk6` 로 바꾸었다.
+  * "빌드가 자동으로 검사하는 것"을 고쳤다.
+* "지원 예정 알고리즘"을 "지원 알고리즘"으로 바꾸었다.
+
+### 검증 결과 (HJOW-X3D)
+* pom.xml 에서 `X:/`, `Program Files` 같은 절대경로를 검색하여 없음을 확인하였다.
+
+| 명령 | 결과 |
+|---|---|
+| `mvn clean verify` (JDK 8 만 사용) | 성공. 213개, 실패 0, 건너뜀 12 (JDK 8 기준과 같음) |
+| `-P compile-jdk6,test-jdk6` | 성공. 213개, 실패 0, 건너뜀 16. JDK 6 javac 로 컴파일, 실행 JVM 1.6 |
+| `-P test-jdk6` (JDK 8 javac 로 컴파일한 클래스를 JDK 6 에서 실행) | 성공. 213개, 실패 0, 건너뜀 16 |
+| `-P test-jdk25 -Djdk25.home=<msjdk-25+36>` | 성공. 213개, 실패 0, 건너뜀 1 (느린 시험) |
+| `-Dtest.jdk.home=<Zulu 21> -Dtest.java.spec=21` | `RuntimeEnvironmentTest` 통과. 실행 JVM 21 |
+
+* 경로를 지정하지 않고 `-P compile-jdk6`, `-P test-jdk6`, `-P test-jdk25` 를 쓰면 `check-jdk-paths` 가 알맞은 안내 문구로 멈춘다.
+* 임시 settings.xml 로 다음 두 가지를 확인하였다.
+  * 프로파일 속성으로 준 `jdk6.home` 이 pom 프로파일에 쓰인다.
+  * `activeProfiles` 에 `compile-jdk6` 을 넣으면 그 프로파일이 켜진다.
+* **README 예제 검증**
+  * 예제와 같은 코드를 담은 검증 프로그램을 만들었다. (저장소 밖 임시 폴더, 저장소에 넣지 않음)
+  * JDK 6 javac 로 컴파일하고 JDK 6 과 JDK 25(Microsoft OpenJDK)에서 실행하여 모두 통과하였다.
+    * Oracle JDK 6 에서 Provider 경유 `Cipher` 는 예상대로 `JCE cannot authenticate the provider JQRL` 로 거부되었다.
+    * JDK 25 에서는 Provider 경유 대칭 암호화와 하이브리드 암호화가 모두 동작하였다.
+  * 확인한 값
+    * SHA3-256("hello") 는 파이썬 `hashlib` 결과와 같다.
+    * ML-KEM-768 + AES-256-GCM 하이브리드 메시지는 평문보다 1108바이트 길다.
+    * ML-KEM-768 캡슐화는 1088바이트, ML-DSA-65 서명은 3309바이트, SLH-DSA-SHA2-128f 서명은 17088바이트이다.
+
+### 인수인계 사항
+* **JDK 6 컴파일은 이제 선택이다.**
+  * 기본 빌드에서 자바 7 이상 API 사용을 잡는 것은 `PolicyTest` 뿐이다. 이 시험은 클래스 이름 목록만 검사하므로 메소드 사용은 잡지 못한다.
+  * 배포 전과 단계 완료 확인 때는 반드시 `-P compile-jdk6,test-jdk6` 로 확인한다.
+  * JDK 8 javac 로 컴파일한 현재 클래스가 JDK 6 에서 모든 시험을 통과함은 확인하였다.
+  * 다만 JDK 8 의 클래스 라이브러리를 기준으로 컴파일되므로 배포본은 JDK 6 javac 로 만든다.
+* **배포 명령이 바뀌었다** : `mvn clean deploy -P release,compile-jdk6,test-jdk6 -Djdk6.home=...`
+  * HJOW-X3D 한정 : `-Djdk6.home="C:/Program Files/Java/jdk1.6.0_45"`
+  * 이 경로를 `C:\Apps\Maven\conf\settings.xml` 의 `ossrh` 프로파일 속성에 넣어 두면 `-D` 를 생략할 수 있다. (이번 작업에서는 settings.xml 을 고치지 않았다.)
+* **HJOW-Athlon 한정** : 이전처럼 JDK 6 으로 컴파일하고 테스트하려면 다음을 settings.xml 에 넣는다.
+  * 프로파일 속성 : `jdk6.home`, `jdk8.home`, `jdk25.home`
+  * 필요하면 `activeProfiles` 에 `compile-jdk6`, `test-jdk6` 을 넣는다.
+  * 위치는 `C:\Tools\Maven\conf\settings.xml` 이다. pom 이 더 이상 기본 경로를 주지 않으므로 넣지 않으면 기본 빌드는 JDK 8 만 쓴다.
+* **README 예제를 고칠 때 주의할 점**
+  * 자바 6 문법을 지킨다.
+  * ChaCha20-Poly1305 키를 `SecretKeySpec` 으로 복원할 때 알고리즘 이름은 `"ChaCha20"` 이어야 한다. `"AES"` 로 주면 `InvalidKeyException` 이 난다.
+  * 예제를 시험 코드(`src/test/java`)로 옮겨 두면 README 와 코드가 어긋나는 것을 막을 수 있다. 이 경우 test 소스에도 doclint 가 적용되므로 javadoc 이 필요하다.
+* 8단계의 남은 항목 : 키 인코딩 명세 정리, javadoc 내용 전체 점검
+
+---
+
+## 2026-12-08 : Maven Central 배포 준비 (8단계 일부)
+
+### 배경
+* HJOW-X3D 에서 0.9.0 을 Maven Central 에 배포하려 했으나 Central Portal 검증에서 다음 이유로 거부되었다.
+  * `Sources must be provided but not found in entries`
+  * `Javadocs must be provided but not found in entries`
+  * `Project URL is not defined`
+* 당시 pom 에는 `developers`, `scm`, `maven-gpg-plugin`, `central-publishing-maven-plugin` 이 추가되어 있었다.
+  * 업로드 묶음에는 `jqrl-0.9.0.jar` 와 `.pom`(서명과 체크섬 포함)만 있었다.
+
+### 작업 내용 (pom.xml)
+* `<url>https://github.com/HJOW/JQRL</url>` 을 추가하였다.
+* `maven-source-plugin` 3.3.1 의 `jar-no-fork` 를 추가하였다. package 단계에서 `-sources.jar` 를 만든다.
+* `maven-javadoc-plugin` 에 `jar` 실행(`attach-javadocs`)을 추가하였다. package 단계에서 `-javadoc.jar` 를 만든다.
+  * 설정은 기존 `javadoc:javadoc` 과 같다. JDK 8 javadoc, doclint all, 경고가 있으면 실패한다.
+* `maven-jar-plugin` MANIFEST 에 다음을 넣었다. (PLAN.md 8단계 항목)
+  * `Implementation-*` 와 `Specification-*` 기본 항목
+  * `Automatic-Module-Name: org.duckdns.hjow.jqrl`
+* **GPG 서명과 Central 업로드를 `release` 프로파일로 옮겼다.**
+  * 이전에는 기본 빌드에 들어 있었다. 그래서 `mvn clean verify` 를 할 때마다 GPG 서명을 해야 했다.
+  * GPG 가 없는 PC 에서는 평소 빌드와 테스트가 실패하게 된다.
+  * 배포 명령은 `mvn clean deploy -P release` 이다. 플러그인 설정(`autoPublish=true`, `waitUntil=uploaded`)은 그대로 두었다.
+* `scm` 주소를 정리하였다.
+  * GitHub 는 `git://` 을 지원하지 않는다. 그래서 `connection` 을 `scm:git:https://...` 로 바꾸었다.
+  * `developerConnection` 은 `scm:git:ssh://git@github.com/...` 로 바꾸었다.
+  * 끝의 `/` 를 뺐고, 들여쓰기를 2칸으로 맞추었다.
+* 플러그인 버전은 property(`source.plugin.version`, `gpg.plugin.version`, `central.plugin.version`)로 옮겼다.
+* README.md 에 결과물 표와 "Maven Central 배포" 절을 추가하였다.
+
+### 검증 결과 (HJOW-X3D)
+* `mvn clean verify`(JDK 8 로 Maven 구동) : 성공하였다.
+  * 테스트는 JDK 6 에서 213개가 실행되었다. 실패는 0개, 건너뛴 테스트는 16개이다.
+  * doclint 검사도 통과하였다.
+  * 본 JAR, 소스 JAR(87개 `.java`, LICENSE, NOTICE 포함), javadoc JAR 이 생성되었다.
+* `mvn clean deploy -P release -DskipTests -DskipUpload=true` : 성공하였다. (업로드하지 않음)
+  * `target/central-publishing/central-bundle.zip` 에는 24개 파일이 들어 있다.
+  * 파일은 본 JAR, 소스 JAR, javadoc JAR, pom 4개와, 각각의 `.asc` / `.md5` / `.sha1` / `.sha256` / `.sha512` 이다.
+  * 4개 서명 모두 `gpg --verify` 로 유효함을 확인하였다.
+  * 묶음 안 pom 에 `url`, `licenses`, `developers`, `scm` 이 모두 있다.
+* **실제 업로드와 공개는 아직 하지 않았다.** 사용자가 `mvn clean deploy -P release` 로 실행한다.
+
+### HJOW-X3D 한정 환경 정보
+> 아래 내용은 PC **HJOW-X3D** 에만 해당한다.
+
+* Maven : `C:\Apps\Maven` (3.8.8). 설정 파일은 `C:\Apps\Maven\conf\settings.xml` 이다. (`~/.m2/settings.xml` 은 없음)
+* 로컬 Maven 저장소는 `H:/Libraries/MavenRepo` 이다.
+* settings.xml 의 내용
+  * server `central` : Central Portal 토큰
+  * 기본 활성 프로파일 `ossrh` : `gpg.keyname`, `gpg.executable`(`C:\Program Files (x86)\GnuPG\bin\gpg.exe`)
+  * `-P release` 를 주어도 settings.xml 의 기본 활성 프로파일은 그대로 적용된다.
+* 서명 키 : EdDSA `EE3BC7A6CCF8AF8C4CBD2EDC7B117CADAA794253`
+* JDK
+  * `jdk1.6.0_45`, `jdk1.7.0_80`, `jdk1.8.0_202` 가 있다.
+  * JDK 25 는 `graalvm-jdk-25`, `msjdk-25+36` 이다. `zuu25` 는 없다.
+  * 그래서 `-P test-jdk25` 를 쓰려면 `-Djdk25.home=...` 을 지정해야 한다.
+
+### 인수인계 사항
+* **Central 에 공개된 버전은 지우거나 덮어쓸 수 없다.**
+  * `autoPublish=true` 라서 검증을 통과하면 바로 공개된다.
+  * 공개 전에 직접 확인하고 싶으면 `autoPublish` 를 `false` 로 바꾼다. 그러면 Central Portal 에서 "Publish" 를 눌러야 공개된다.
+* 이전에 거부된 배포는 Central Portal 의 Deployments 에 FAILED 로 남아 있을 수 있다. 필요 없으면 Drop 한다.
+* `waitUntil=uploaded` 라서 Maven 은 업로드만 하고 끝난다. 검증 결과는 Central Portal 에서 확인한다.
+  * 콘솔에서 결과까지 보려면 `waitUntil` 을 `validated` 나 `published` 로 바꾼다.
+* `maven-gpg-plugin` 은 1.6 그대로 두었다.
+  * HJOW-X3D 에서 GnuPG 2.4.7(Gpg4win)과 gpg-agent 로 서명되는 것을 확인하였다.
+* **기존 컴파일 경고 1건 (이번 작업과 무관)** : `MlDsa.java:794` 의 `[cast] redundant cast to int` 이다.
+  * 0단계 기록에는 "경고 0건"으로 되어 있다. 이후 단계에서 생긴 것으로 보인다. 다음 작업에서 정리하면 된다.
+* 8단계의 남은 항목 : README 정식 작성, 키 인코딩 명세 정리, javadoc 내용 전체 점검
+
+---
+
 ## 2026-12-08 : 7단계(안정화 및 보안 점검) 완료
 
 ### 작업 내용
