@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  JQRL (Java - Quantum Resistance Library) 빌드 설정
+
+  * Maven 은 JDK 8 로 구동한다. (JAVA_HOME 을 JDK 8 로 지정)
+  * 컴파일은 JDK 6 의 javac 로 수행한다. 자바 7 이상 API 를 쓰면 컴파일 단계에서 오류가 난다.
+  * 테스트는 기본적으로 JDK 6 에서 실행한다. -P test-jdk8 / -P test-jdk25 로 다른 JDK 에서 실행할 수 있다.
+  * JDK 경로가 다르면 -Djdk6.home=... 처럼 명령행에서 바꾸거나 settings.xml 의 프로파일로 지정한다.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>org.duckdns.hjow</groupId>
+  <artifactId>jqrl</artifactId>
+  <version>0.9.0</version>
+  <packaging>jar</packaging>
+  <name>JQRL</name>
+  <description>Java - Quantum Resistance Library</description>
+
+  <licenses>
+    <license>
+      <name>Apache License, Version 2.0</name>
+      <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
+
+  <properties>
+    <!-- 문자셋 : 플랫폼 기본값(MS949 등)에 영향을 받지 않도록 UTF-8 로 고정한다. -->
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+
+    <!-- 대상 자바 버전 -->
+    <java.target.version>1.6</java.target.version>
+
+    <!-- JDK 설치 경로 : 환경에 맞게 -D 옵션 또는 settings.xml 로 바꾼다. -->
+    <jdk6.home>C:/Program Files/Java/jdk1.6.0_45</jdk6.home>
+    <jdk8.home>C:/Program Files/Java/jdk1.8.0_202</jdk8.home>
+    <jdk25.home>C:/Program Files/Java/zuu25</jdk25.home>
+
+    <!-- 테스트를 실행할 JDK 와 그 JDK 의 java.specification.version (실행 JDK 검증용) -->
+    <test.jdk.home>${jdk6.home}</test.jdk.home>
+    <test.java.spec>1.6</test.java.spec>
+
+    <!-- 의존성 및 플러그인 버전 -->
+    <junit.version>4.13.2</junit.version>
+    <compiler.plugin.version>3.8.1</compiler.plugin.version>
+    <resources.plugin.version>3.3.1</resources.plugin.version>
+    <surefire.plugin.version>2.22.2</surefire.plugin.version>
+    <jar.plugin.version>3.3.0</jar.plugin.version>
+    <javadoc.plugin.version>3.5.0</javadoc.plugin.version>
+    <antrun.plugin.version>3.1.0</antrun.plugin.version>
+  </properties>
+
+  <dependencies>
+    <!-- 테스트 전용 : 배포 JAR 에는 포함되지 않는다. 런타임 외부 의존성은 없다. -->
+    <dependency>
+      <groupId>junit</groupId>
+      <artifactId>junit</artifactId>
+      <version>${junit.version}</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <resources>
+      <!-- 버전 정보 파일만 필터링하여 ${project.version} 을 채운다. -->
+      <resource>
+        <directory>src/main/resources</directory>
+        <filtering>true</filtering>
+        <includes>
+          <include>**/jqrl.properties</include>
+        </includes>
+      </resource>
+      <resource>
+        <directory>src/main/resources</directory>
+        <filtering>false</filtering>
+        <excludes>
+          <exclude>**/jqrl.properties</exclude>
+        </excludes>
+      </resource>
+      <!-- Apache License 2.0 에 따라 배포 JAR 에 LICENSE, NOTICE 를 포함한다. -->
+      <resource>
+        <directory>${project.basedir}</directory>
+        <targetPath>META-INF</targetPath>
+        <filtering>false</filtering>
+        <includes>
+          <include>LICENSE</include>
+          <include>NOTICE</include>
+        </includes>
+      </resource>
+    </resources>
+
+    <plugins>
+      <!-- 컴파일 : JDK 6 의 javac 를 별도 프로세스로 실행한다. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>${compiler.plugin.version}</version>
+        <configuration>
+          <source>${java.target.version}</source>
+          <target>${java.target.version}</target>
+          <encoding>${project.build.sourceEncoding}</encoding>
+          <fork>true</fork>
+          <executable>${jdk6.home}/bin/javac</executable>
+          <compilerVersion>${java.target.version}</compilerVersion>
+          <showWarnings>true</showWarnings>
+          <showDeprecation>true</showDeprecation>
+          <compilerArgs>
+            <!-- path 경고는 compiler 플러그인이 classpath 끝에 붙이는 빈 항목 때문에 생기므로 제외한다. -->
+            <arg>-Xlint:all,-path</arg>
+          </compilerArgs>
+        </configuration>
+      </plugin>
+
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-resources-plugin</artifactId>
+        <version>${resources.plugin.version}</version>
+        <configuration>
+          <propertiesEncoding>UTF-8</propertiesEncoding>
+        </configuration>
+      </plugin>
+
+      <!-- 테스트 : test.jdk.home 의 java 로 테스트를 실행한다. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>${surefire.plugin.version}</version>
+        <configuration>
+          <jvm>${test.jdk.home}/bin/java</jvm>
+          <argLine>-Dfile.encoding=UTF-8</argLine>
+          <systemPropertyVariables>
+            <jqrl.test.java.spec>${test.java.spec}</jqrl.test.java.spec>
+          </systemPropertyVariables>
+        </configuration>
+      </plugin>
+
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <version>${jar.plugin.version}</version>
+      </plugin>
+
+      <!--
+        javadoc 점검 (AGENTS.md 의 javadoc 규칙 강제)
+        * verify 단계에서 JDK 8 javac 의 -Xdoclint:all/private 로 main, test 소스를 검사한다.
+        * private 멤버까지 포함해 주석 누락, @param/@return/@throws 누락, HTML 오류, 잘못된 참조를 잡는다.
+        * 경고가 하나라도 있으면 빌드가 실패한다.
+        * 검사용 클래스 파일은 target/doclint-classes 에 따로 생성되며 배포물과 무관하다.
+        * javadoc 도구의 doclint 는 주석 자체가 없는 경우를 잡지 못하므로 javac 를 사용한다.
+      -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-antrun-plugin</artifactId>
+        <version>${antrun.plugin.version}</version>
+        <executions>
+          <execution>
+            <id>doclint-check</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>run</goal>
+            </goals>
+            <configuration>
+              <target>
+                <delete dir="${project.build.directory}/doclint-classes" quiet="true"/>
+                <mkdir dir="${project.build.directory}/doclint-classes"/>
+                <javac destdir="${project.build.directory}/doclint-classes" fork="yes"
+                       executable="${jdk8.home}/bin/javac" compiler="javac1.8"
+                       source="${java.target.version}" target="${java.target.version}"
+                       encoding="${project.build.sourceEncoding}"
+                       includeantruntime="false" failonerror="true" nowarn="false">
+                  <src path="${project.build.sourceDirectory}"/>
+                  <src path="${project.build.testSourceDirectory}"/>
+                  <classpath refid="maven.test.classpath"/>
+                  <compilerarg value="-Xdoclint:all/private"/>
+                  <compilerarg value="-Xlint:-options"/>
+                  <compilerarg value="-Werror"/>
+                </javac>
+              </target>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+      <!--
+        API 문서 생성 : mvn javadoc:javadoc (결과 : target/site/apidocs)
+        JDK 8 의 javadoc 을 사용한다. 경고가 있으면 실패한다.
+      -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-javadoc-plugin</artifactId>
+        <version>${javadoc.plugin.version}</version>
+        <configuration>
+          <javadocExecutable>${jdk8.home}/bin/javadoc</javadocExecutable>
+          <source>${java.target.version}</source>
+          <encoding>${project.build.sourceEncoding}</encoding>
+          <docencoding>UTF-8</docencoding>
+          <charset>UTF-8</charset>
+          <doclint>all</doclint>
+          <failOnWarnings>true</failOnWarnings>
+          <detectJavaApiLink>false</detectJavaApiLink>
+          <quiet>true</quiet>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+
+  <profiles>
+    <!-- JDK 8 에서 테스트 실행 : mvn -P test-jdk8 test -->
+    <profile>
+      <id>test-jdk8</id>
+      <properties>
+        <test.jdk.home>${jdk8.home}</test.jdk.home>
+        <test.java.spec>1.8</test.java.spec>
+      </properties>
+    </profile>
+    <!-- JDK 25 에서 테스트 실행 (JDK 내장 SHA3, ML-KEM, ML-DSA 와의 상호운용성 테스트 포함) : mvn -P test-jdk25 test -->
+    <profile>
+      <id>test-jdk25</id>
+      <properties>
+        <test.jdk.home>${jdk25.home}</test.jdk.home>
+        <test.java.spec>25</test.java.spec>
+      </properties>
+    </profile>
+  </profiles>
+</project>
