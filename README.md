@@ -15,7 +15,7 @@ Maven 은 3.8 버전을 사용합니다.
     
 ## 참고 사항 (이후는 AI 작성)
 
-> **안정화 단계 (0.9.0)** : 빌드 기반과 공통 기반(바이트 유틸, DER/PEM 키 인코딩, 키 클래스 규약, Provider 골격)과 해시(SHA-3, SHAKE, HMAC, HKDF), 대칭 암호(AES-256-GCM, ChaCha20-Poly1305), 키 캡슐화(ML-KEM)와 하이브리드 비대칭 암호화, 전자서명(ML-DSA, SLH-DSA)까지 갖추어져 있다. 안정화 점검을 마쳤고(`docs/SECURITY.md`, `docs/PERFORMANCE.md`), Maven Central 배포 준비를 마쳤다. 정식 문서화가 남아 있다.
+> **안정화 단계 (0.9.0)** : 빌드 기반과 공통 기반(바이트 유틸, DER/PEM 키 인코딩, 키 클래스 규약, Provider 골격)과 해시(SHA-3, SHAKE, HMAC, HKDF), 대칭 암호(AES-256-GCM, ChaCha20-Poly1305), 키 캡슐화(ML-KEM)와 하이브리드 비대칭 암호화, 전자서명(ML-DSA, SLH-DSA)까지 갖추어져 있다. 안정화 점검을 마쳤고(`docs/SECURITY.md`, `docs/PERFORMANCE.md`), Maven Central 에 배포되었다. 정식 문서화가 남아 있다.
 > 진행 상황은 [PLAN.md](PLAN.md), 작업 이력은 [HISTORY.md](HISTORY.md) 를 참고한다.
 
 ## 지원 알고리즘
@@ -29,6 +29,7 @@ Maven 은 3.8 버전을 사용합니다.
 
 ## Maven
 
+Maven 의존성을 주입에 사용할 수 있다.    
 ```xml
 <dependency>
   <groupId>org.duckdns.hjow</groupId>
