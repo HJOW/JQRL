@@ -4,6 +4,27 @@
 
 ---
 
+## 2026-12-11 : README 영어판 작성 (README.md / README.ko.md 분리)
+
+### 작업 내용
+* 기존 한국어 `README.md` 를 `git mv` 로 `README.ko.md` 로 이름을 바꾸었다. (Git 이력 유지)
+* `README.md` 를 새로 만들고 `README.ko.md` 의 내용을 영어로 옮겨 적었다.
+  * 절 구성, 표, 코드 예제, 명령 예시는 한국어판과 같다. 코드 안의 주석과 예제 문자열(`"비밀 메시지"` 등)도 영어로 바꾸었다.
+  * PLAN.md, HISTORY.md, `docs/` 아래 문서(SECURITY, PERFORMANCE, HYBRID_FORMAT)는 한국어로만 되어 있다. 영어판의 안내 상자(blockquote)에 이 사실을 한 번 적었다.
+* 두 문서 최상단에 서로 이동하는 링크를 달았다.
+  * `README.md` : `**English** | [한국어](README.ko.md)`
+  * `README.ko.md` : `[English](README.md) | **한국어**`
+* 저장소 안에 `README.md` 를 링크하는 다른 파일은 없음을 확인하였다.
+* "Maven" 절의 안내 문장을 다듬었다. ("Maven 의존성을 주입에 사용할 수 있다." → "`pom.xml` 의 `<dependencies>` 에 다음 의존성을 추가한다.") 영어판도 같이 고쳤다.
+
+### 인수인계 사항
+* **README 를 고칠 때는 두 문서를 함께 고친다.** 내용(특히 버전 번호, 코드 예제, 빌드 명령)이 어긋나지 않게 한다.
+* GitHub 저장소 첫 화면에 기본으로 보이는 문서는 영어판 `README.md` 이다.
+* `docs/` 문서를 영어로 옮기게 되면 영어판 README 의 안내 문구도 고친다.
+* 이번 작업은 문서만 바꾸었으므로 빌드와 테스트는 실행하지 않았다.
+
+---
+
 ## 2026-12-08 : pom.xml 에서 JDK 절대경로 제거, README 사용 예제 작성
 
 ### 배경
